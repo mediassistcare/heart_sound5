@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heart Sound Analyzer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+        }
+        .card {
+            border: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-1px);
+        }
+        .upload-area {
+            border: 2px dashed #007bff;
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .upload-area:hover {
+            border-color: #0056b3;
+            background-color: #f8f9fa;
+        }
+        .upload-area.dragover {
+            border-color: #28a745;
+            background-color: #e8f5e9;
+        }
+        .feature-icon {
+            font-size: 2rem;
+            color: #007bff;
+            margin-bottom: 0.5rem;
+        }
+        .compact-section {
+            margin-bottom: 1rem;
+        }
+        .form-label {
+            font-size: 0.9rem;
+            margin-bottom: 0.3rem;
+        }
+        .info-card {
+            padding: 1rem;
+        }
+        .info-card h6 {
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .info-card ul {
+            margin-bottom: 0.5rem;
+        }
+        .info-card li {
+            font-size: 0.9rem;
+            margin-bottom: 0.2rem;
+        }
+        
+        /* Audio Enhancement Styles */
+        .audio-controls {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 0.5rem;
+        }
+        
+        .volume-slider {
+            width: 100%;
+            margin: 0.5rem 0;
+        }
+        
+        .volume-display {
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .audio-enhanced {
+            border: 2px solid #28a745 !important;
+        }
+        
+        .gain-preset {
+            margin: 0.25rem;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-heartbeat me-2"></i>
+                Heart Sound Analyzer
+            </a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="container text-center">
+            <h2 class="fw-bold mb-2">Heart Sound Analyzer</h2>
+            <p class="mb-3">Comprehensive acoustic analysis with AI-powered clinical insights</p>
+            <div class="row justify-content-center">
+                <div class="col-md-10">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <i class="fas fa-waveform-path feature-icon"></i>
+                            <h6>Frequency Analysis</h6>
+                        </div>
+                        <div class="col-md-4">
+                            <i class="fas fa-chart-line feature-icon"></i>
+                            <h6>Beat Detection</h6>
+                        </div>
+                        <div class="col-md-4">
+                            <i class="fas fa-brain feature-icon"></i>
+                            <h6>AI Interpretation</h6>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <div class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h3 class="card-title mb-0">
+                            <i class="fas fa-upload me-2"></i>
+                            Upload Heart Sound Recording
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        {% with messages = get_flashed_messages() %}
+                            {% if messages %}
+                                {% for message in messages %}
+                                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                        {{ message }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        {% endwith %}
+
+                        <form method="POST" action="/upload" enctype="multipart/form-data" id="uploadForm">
+                            <!-- Sample Heart Sounds Selection -->
+                            <div class="mb-4">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <h5 class="mb-3">
+                                            <i class="fas fa-file-audio me-2 text-success"></i>
+                                            Option 1: Select Sample Heart Sound
+                                        </h5>
+                                        <div class="mb-3">
+                                            <select class="form-select" id="sampleFile" name="sample_file">
+                                                <option value="">Choose a sample heart sound...</option>
+                                                {% for heart_sound in heart_sound_files %}
+                                                <option value="{{ heart_sound.filename }}" 
+                                                        data-description="{{ heart_sound.description }}">
+                                                    {{ heart_sound.display_name }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                            <small class="form-text text-muted" id="sampleDescription">
+                                                Select a sample to see its description
+                                            </small>
+                                        </div>
+                                        
+                                        <!-- Audio Player for Sample -->
+                                        <div class="mb-3" id="sampleAudioContainer" style="display: none;">
+                                            <label class="form-label">
+                                                <i class="fas fa-play me-1"></i>
+                                                Preview Sample
+                                            </label>
+                                            <audio controls class="form-control" id="sampleAudioPlayer" style="height: 40px;">
+                                                Your browser does not support the audio element.
+                                            </audio>
+                                            
+                                            <!-- Enhanced Audio Controls -->
+                                            <div class="audio-controls" id="sampleAudioControls">
+                                                <div class="row align-items-center">
+                                                    <div class="col-md-8">
+                                                        <label class="form-label mb-1">
+                                                            <i class="fas fa-volume-up me-1"></i>
+                                                            Volume Boost: <span class="volume-display" id="sampleVolumeDisplay">1.0x</span>
+                                                        </label>
+                                                        <input type="range" class="form-range volume-slider" 
+                                                               id="sampleVolumeSlider" 
+                                                               min="0.1" max="10.0" step="0.1" value="3.0">
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <div class="d-grid gap-1">
+                                                            <button type="button" class="btn btn-sm btn-outline-success gain-preset" onclick="setSampleVolume(2.0)">2x</button>
+                                                            <button type="button" class="btn btn-sm btn-outline-warning gain-preset" onclick="setSampleVolume(5.0)">5x</button>
+                                                            <button type="button" class="btn btn-sm btn-outline-danger gain-preset" onclick="setSampleVolume(8.0)">8x</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <small class="text-muted">
+                                                    <i class="fas fa-info-circle me-1"></i>
+                                                    Heart sounds are often very quiet. Use 3x-8x boost for better audibility.
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <h5 class="mb-3">
+                                            <i class="fas fa-upload me-2 text-primary"></i>
+                                            Option 2: Upload Your Own File
+                                        </h5>
+                                        <div class="upload-area mb-3" id="uploadArea">
+                                            <i class="fas fa-cloud-upload-alt fa-2x text-primary mb-2"></i>
+                                            <h6>Drag & Drop or Click to Browse</h6>
+                                            <small class="text-muted">MP3, WAV, M4A files (max 16MB)</small>
+                                            <input type="file" class="form-control d-none" id="file" name="file" accept=".mp3,.wav,.m4a">
+                                            <div id="fileName" class="mt-2 text-success fw-bold"></div>
+                                        </div>
+                                        
+                                        <!-- Audio Player for Uploaded File -->
+                                        <div class="mb-3" id="uploadAudioContainer" style="display: none;">
+                                            <label class="form-label">
+                                                <i class="fas fa-play me-1"></i>
+                                                Preview Upload
+                                            </label>
+                                            <audio controls class="form-control" id="uploadAudioPlayer" style="height: 40px;">
+                                                Your browser does not support the audio element.
+                                            </audio>
+                                            
+                                            <!-- Enhanced Audio Controls -->
+                                            <div class="audio-controls" id="uploadAudioControls">
+                                                <div class="row align-items-center">
+                                                    <div class="col-md-8">
+                                                        <label class="form-label mb-1">
+                                                            <i class="fas fa-volume-up me-1"></i>
+                                                            Volume Boost: <span class="volume-display" id="uploadVolumeDisplay">1.0x</span>
+                                                        </label>
+                                                        <input type="range" class="form-range volume-slider" 
+                                                               id="uploadVolumeSlider" 
+                                                               min="0.1" max="10.0" step="0.1" value="3.0">
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <div class="d-grid gap-1">
+                                                            <button type="button" class="btn btn-sm btn-outline-success gain-preset" onclick="setUploadVolume(2.0)">2x</button>
+                                                            <button type="button" class="btn btn-sm btn-outline-warning gain-preset" onclick="setUploadVolume(5.0)">5x</button>
+                                                            <button type="button" class="btn btn-sm btn-outline-danger gain-preset" onclick="setUploadVolume(8.0)">8x</button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <small class="text-muted">
+                                                    <i class="fas fa-info-circle me-1"></i>
+                                                    Heart sounds are often very quiet. Use 3x-8x boost for better audibility.
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="text-center mt-3">
+                                    <small class="text-muted">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Choose either a sample file OR upload your own - not both
+                                    </small>
+                                </div>
+                            </div>
+
+                            <!-- New Context Section -->
+                            <div class="mb-3">
+                                <label for="audioContext" class="form-label">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Audio Context (Optional)
+                                    <i class="fas fa-question-circle text-muted ms-1" data-bs-toggle="tooltip" 
+                                       data-bs-placement="right" 
+                                       title="Describe the audio recording: e.g., heart sounds (systolic murmur, mitral valve), lung sounds (wheezing, crackles), bowel sounds, vascular sounds, etc. This helps improve AI analysis accuracy."></i>
+                                </label>
+                                <textarea class="form-control" 
+                                          id="audioContext" 
+                                          name="audio_context" 
+                                          rows="3" 
+                                          placeholder="Describe your audio recording (e.g., heart sounds from mitral area, lung sounds with suspected wheeze, recorded during exercise, patient age and symptoms, etc.)"
+                                          maxlength="500"></textarea>
+                                <small class="form-text text-muted">
+                                    <strong>Examples:</strong> 
+                                    <span class="badge bg-light text-dark me-1">"Heart sounds, systolic murmur, 65-year-old patient"</span>
+                                    <span class="badge bg-light text-dark me-1">"Lung sounds, suspected asthma, wheezing present"</span>
+                                    <span class="badge bg-light text-dark me-1">"Heart sounds recorded during stress test"</span>
+                                    <br>
+                                    <span class="text-info">This context will be used to enhance AI interpretation accuracy.</span>
+                                </small>
+                                <div class="mt-1">
+                                    <small class="text-muted">
+                                        <span id="charCount">0</span>/500 characters
+                                    </small>
+                                </div>
+                            </div>
+
+                            <!-- Single Analyze Button Section -->
+                            <div class="row mb-3">
+                                <div class="col-md-8">
+                                    <label class="form-label">
+                                        <i class="fas fa-robot me-1"></i>
+                                        AI Analysis
+                                    </label>
+                                    <div class="form-check mt-2">
+                                        {% if api_key_available %}
+                                            <input class="form-check-input" type="checkbox" name="use_openai" id="useOpenAI" checked>
+                                            <label class="form-check-label small" for="useOpenAI">
+                                                Enable AI Interpretation
+                                            </label>
+                                        {% else %}
+                                            <input class="form-check-input" type="checkbox" name="use_openai" id="useOpenAI" disabled>
+                                            <label class="form-check-label text-muted small" for="useOpenAI">
+                                                API key not configured
+                                            </label>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <div class="d-grid w-100">
+                                        <button type="submit" class="btn btn-primary btn-lg" id="analyzeBtn" disabled>
+                                            <i class="fas fa-stethoscope me-2"></i>
+                                            Analyze Heart Sound
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Information Section -->
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <div class="card h-100">
+                            <div class="card-body info-card">
+                                <h6 class="card-title">
+                                    <i class="fas fa-info-circle me-1 text-info"></i>
+                                    Supported Formats
+                                </h6>
+                                <ul class="list-unstyled">
+                                    <li><i class="fas fa-music me-1 text-success"></i>MP3, WAV, M4A files</li>
+                                    <li><i class="fas fa-weight-hanging me-1 text-warning"></i>Max 16MB size</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card h-100">
+                            <div class="card-body info-card">
+                                <h6 class="card-title">
+                                    <i class="fas fa-shield-alt me-1 text-success"></i>
+                                    Privacy & Security
+                                </h6>
+                                <ul class="list-unstyled">
+                                    <li><i class="fas fa-check me-1 text-success"></i>Local processing</li>
+                                    <li><i class="fas fa-check me-1 text-success"></i>Auto file cleanup</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white mt-5 py-4">
+        <div class="container text-center">
+            <p class="mb-0">&copy; 2025 Heart Sound Analyzer. For research and educational purposes.</p>
+            <small class="text-muted">Always consult healthcare professionals for medical diagnosis.</small>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('file');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const fileName = document.getElementById('fileName');
+
+        // Click to browse
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                updateFileName(files[0]);
+            }
+        });
+
+        // File selection
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                updateFileName(e.target.files[0]);
+            }
+        });
+
+        function updateFileName(file) {
+            const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/mp4'];
+            if (allowedTypes.includes(file.type) || 
+                file.name.toLowerCase().match(/\.(mp3|wav|m4a)$/)) {
+                fileName.textContent = `Selected: ${file.name}`;
+                analyzeBtn.disabled = false;
+            } else {
+                fileName.innerHTML = '<span class="text-danger">Invalid file type. Please select MP3, WAV, or M4A files.</span>';
+                analyzeBtn.disabled = true;
+            }
+        }
+
+        // Form submission with loading state
+        document.getElementById('uploadForm').addEventListener('submit', function() {
+            analyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing...';
+            analyzeBtn.disabled = true;
+        });
+
+        // Character counter for audio context textarea
+        const audioContextTextarea = document.getElementById('audioContext');
+        const charCount = document.getElementById('charCount');
+        
+        audioContextTextarea.addEventListener('input', function() {
+            const currentLength = this.value.length;
+            charCount.textContent = currentLength;
+            
+            // Change color based on character count
+            if (currentLength > 450) {
+                charCount.className = 'text-warning';
+            } else if (currentLength > 400) {
+                charCount.className = 'text-info';
+            } else {
+                charCount.className = 'text-muted';
+            }
+        });
+
+        // Initialize Bootstrap tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+
+        // Sample file dropdown handling
+        const sampleFileSelect = document.getElementById('sampleFile');
+        const sampleDescription = document.getElementById('sampleDescription');
+        const sampleAudioContainer = document.getElementById('sampleAudioContainer');
+        const sampleAudioPlayer = document.getElementById('sampleAudioPlayer');
+        const uploadAudioContainer = document.getElementById('uploadAudioContainer');
+        const uploadAudioPlayer = document.getElementById('uploadAudioPlayer');
+
+        sampleFileSelect.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            
+            if (this.value) {
+                // Update description
+                const description = selectedOption.getAttribute('data-description');
+                sampleDescription.textContent = description;
+                sampleDescription.className = 'form-text text-info';
+                
+                // Set up audio player
+                const audioUrl = `/heart_sounds/${this.value}`;
+                sampleAudioPlayer.src = audioUrl;
+                sampleAudioContainer.style.display = 'block';
+                
+                // Initialize audio enhancement after a short delay
+                setTimeout(() => {
+                    initializeSampleAudio();
+                }, 100);
+                
+                // Enable the single analyze button and set form action
+                analyzeBtn.disabled = false;
+                document.getElementById('uploadForm').action = '/analyze_sample';
+                
+                // Disable upload option
+                fileInput.disabled = true;
+                fileInput.value = '';
+                fileName.textContent = '';
+                uploadAudioContainer.style.display = 'none';
+                uploadArea.style.opacity = '0.5';
+                uploadArea.style.pointerEvents = 'none';
+                
+            } else {
+                // Reset sample selection and cleanup audio context
+                sampleDescription.textContent = 'Select a sample to see its description';
+                sampleDescription.className = 'form-text text-muted';
+                sampleAudioContainer.style.display = 'none';
+                analyzeBtn.disabled = true;
+                document.getElementById('uploadForm').action = '/upload';
+                
+                // Cleanup Web Audio API resources
+                if (sampleAudioContext) {
+                    sampleAudioContext.close();
+                    sampleAudioContext = null;
+                    sampleGainNode = null;
+                    sampleSource = null;
+                }
+                
+                // Re-enable upload option
+                fileInput.disabled = false;
+                uploadArea.style.opacity = '1';
+                uploadArea.style.pointerEvents = 'auto';
+            }
+        });
+
+        // Enhanced file upload with audio enhancement - Fix the duplicate function definition
+        function updateFileNameWithEnhancement(file) {
+            const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/mp4'];
+            if (allowedTypes.includes(file.type) || 
+                file.name.toLowerCase().match(/\.(mp3|wav|m4a)$/)) {
+                fileName.textContent = `Selected: ${file.name}`;
+                
+                // Set up audio player for uploaded file
+                const fileUrl = URL.createObjectURL(file);
+                uploadAudioPlayer.src = fileUrl;
+                uploadAudioContainer.style.display = 'block';
+                
+                // Initialize audio enhancement after a short delay
+                setTimeout(() => {
+                    initializeUploadAudio();
+                }, 100);
+                
+                // Enable the single analyze button
+                analyzeBtn.disabled = false;
+                document.getElementById('uploadForm').action = '/upload';
+                
+                // Disable sample selection
+                sampleFileSelect.disabled = true;
+                sampleFileSelect.value = '';
+                sampleDescription.textContent = 'File upload selected - sample dropdown disabled';
+                sampleDescription.className = 'form-text text-muted';
+                sampleAudioContainer.style.display = 'none';
+                
+                // Cleanup sample audio context
+                if (sampleAudioContext) {
+                    sampleAudioContext.close();
+                    sampleAudioContext = null;
+                    sampleGainNode = null;
+                    sampleSource = null;
+                }
+                
+            } else {
+                fileName.innerHTML = '<span class="text-danger">Invalid file type. Please select MP3, WAV, or M4A files.</span>';
+                analyzeBtn.disabled = true;
+                uploadAudioContainer.style.display = 'none';
+                
+                // Reset form action
+                document.getElementById('uploadForm').action = '/upload';
+                
+                // Cleanup upload audio context
+                if (uploadAudioContext) {
+                    uploadAudioContext.close();
+                    uploadAudioContext = null;
+                    uploadGainNode = null;
+                    uploadSource = null;
+                }
+                
+                // Re-enable sample selection
+                sampleFileSelect.disabled = false;
+                if (!sampleFileSelect.value) {
+                    sampleDescription.textContent = 'Select a sample to see its description';
+                    sampleDescription.className = 'form-text text-muted';
+                }
+            }
+        }
+
+        // Update the original updateFileName function to use the enhanced version
+        updateFileName = updateFileNameWithEnhancement;
+
+        // === ENHANCED AUDIO VOLUME CONTROL SYSTEM ===
+        
+        // Web Audio API context and nodes
+        let sampleAudioContext = null;
+        let sampleGainNode = null;
+        let sampleSource = null;
+        let uploadAudioContext = null;
+        let uploadGainNode = null;
+        let uploadSource = null;
+
+        // Initialize enhanced audio for sample player
+        function initializeSampleAudio() {
+            if (!sampleAudioPlayer.src) return;
+            
+            try {
+                // Create audio context and gain node
+                sampleAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+                sampleGainNode = sampleAudioContext.createGain();
+                sampleSource = sampleAudioContext.createMediaElementSource(sampleAudioPlayer);
+                
+                // Connect: source -> gain -> destination
+                sampleSource.connect(sampleGainNode);
+                sampleGainNode.connect(sampleAudioContext.destination);
+                
+                // Set initial gain
+                sampleGainNode.gain.value = 3.0; // Default 3x boost
+                document.getElementById('sampleVolumeDisplay').textContent = '3.0x';
+                document.getElementById('sampleVolumeSlider').value = 3.0;
+                
+                // Add visual indicator
+                sampleAudioPlayer.classList.add('audio-enhanced');
+                
+                console.log('Sample audio enhancement initialized');
+            } catch (error) {
+                console.warn('Web Audio API not supported:', error);
+            }
+        }
+
+        // Initialize enhanced audio for upload player
+        function initializeUploadAudio() {
+            if (!uploadAudioPlayer.src) return;
+            
+            try {
+                // Create audio context and gain node
+                uploadAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+                uploadGainNode = uploadAudioContext.createGain();
+                uploadSource = uploadAudioContext.createMediaElementSource(uploadAudioPlayer);
+                
+                // Connect: source -> gain -> destination
+                uploadSource.connect(uploadGainNode);
+                uploadGainNode.connect(uploadAudioContext.destination);
+                
+                // Set initial gain
+                uploadGainNode.gain.value = 3.0; // Default 3x boost
+                document.getElementById('uploadVolumeDisplay').textContent = '3.0x';
+                document.getElementById('uploadVolumeSlider').value = 3.0;
+                
+                // Add visual indicator
+                uploadAudioPlayer.classList.add('audio-enhanced');
+                
+                console.log('Upload audio enhancement initialized');
+            } catch (error) {
+                console.warn('Web Audio API not supported:', error);
+            }
+        }
+
+        // Sample volume control functions
+        function setSampleVolume(gain) {
+            const slider = document.getElementById('sampleVolumeSlider');
+            const display = document.getElementById('sampleVolumeDisplay');
+            
+            slider.value = gain;
+            display.textContent = gain + 'x';
+            
+            if (sampleGainNode) {
+                sampleGainNode.gain.value = gain;
+            }
+        }
+
+        function setUploadVolume(gain) {
+            const slider = document.getElementById('uploadVolumeSlider');
+            const display = document.getElementById('uploadVolumeDisplay');
+            
+            slider.value = gain;
+            display.textContent = gain + 'x';
+            
+            if (uploadGainNode) {
+                uploadGainNode.gain.value = gain;
+            }
+        }
+
+        // Volume slider event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            // Sample volume slider
+            const sampleVolumeSlider = document.getElementById('sampleVolumeSlider');
+            if (sampleVolumeSlider) {
+                sampleVolumeSlider.addEventListener('input', function() {
+                    const gain = parseFloat(this.value);
+                    document.getElementById('sampleVolumeDisplay').textContent = gain.toFixed(1) + 'x';
+                    
+                    if (sampleGainNode) {
+                        sampleGainNode.gain.value = gain;
+                    }
+                });
+            }
+
+            // Upload volume slider
+            const uploadVolumeSlider = document.getElementById('uploadVolumeSlider');
+            if (uploadVolumeSlider) {
+                uploadVolumeSlider.addEventListener('input', function() {
+                    const gain = parseFloat(this.value);
+                    document.getElementById('uploadVolumeDisplay').textContent = gain.toFixed(1) + 'x';
+                    
+                    if (uploadGainNode) {
+                        uploadGainNode.gain.value = gain;
+                    }
+                });
+            }
+        });
+
+        // Audio context resume on user interaction (required by some browsers)
+        document.addEventListener('click', function() {
+            if (sampleAudioContext && sampleAudioContext.state === 'suspended') {
+                sampleAudioContext.resume();
+            }
+            if (uploadAudioContext && uploadAudioContext.state === 'suspended') {
+                uploadAudioContext.resume();
+            }
+        }, { once: true });
+    </script>
+</body>
+</html>
